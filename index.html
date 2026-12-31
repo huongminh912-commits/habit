@@ -413,3 +413,119 @@ settings=function(){
 report();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)report()});
 </script>
+<!-- REVIEW -->
+<style>
+nav button{font-size:13px;padding:10px 2px}
+.rv{border-top:2px solid var(--line);padding:12px 0}
+.rv .pick{margin:6px 0}.rv .pick button{font-size:14px;height:38px}
+.rv .pick .on{background:var(--ink);color:#fff;box-shadow:none}
+.log{border-top:2px solid var(--line);padding:10px 0;overflow-wrap:anywhere}.log p{margin:4px 0}
+.tip{background:#fff0c4;border-radius:16px;padding:10px 14px;margin:8px 0}
+</style>
+<script>
+const WHY={
+ tired:['🥱 Mệt','Chuyển việc này sang buổi sáng, hoặc tạo bản nhẹ chỉ 5 phút cho ngày mệt.'],
+ time:['⏰ Bận','Gắn nó ngay sau một việc cố định, như đánh răng hay ăn trưa, và giảm thời lượng.'],
+ forget:['🫥 Quên','Đặt báo thức và để đồ cần dùng ngay trước mắt.'],
+ mood:['🛋️ Không có hứng','Chỉ hẹn làm 2 phút đầu. Bắt đầu được rồi thì dễ làm tiếp hơn.'],
+ phone:['📱 Lướt điện thoại','Để điện thoại ở phòng khác 20 phút trước khi bắt đầu.'],
+ hard:['🧗 Khó bắt đầu','Chia nhỏ ra và viết sẵn bước đầu tiên từ tối hôm trước.'],
+ event:['🎉 Việc đột xuất','Chuẩn bị một bản dự phòng thật ngắn cho những ngày lịch bị đảo.'],
+ sick:['🤒 Không khỏe','Nghỉ là đúng rồi, không cần làm bù.'],
+ other:['✏️ Khác','Đọc lại ghi chú của bạn xem có điểm chung nào không.']
+};
+let rvN=7;
+const wr=(d,id)=>S.why?.[d]?.[id]||{};
+const ww=(d,id)=>{S.why=S.why||{};const o=S.why[d]=S.why[d]||{};return o[id]=o[id]||{}};
+const missed=d=>onDay(d).filter(h=>!isDone(h,d));
+const dm=d=>`${DN[dow(d)]}, ${D(d).getDate()}/${D(d).getMonth()+1}`;
+
+/* Nhìn lại 1 ngày */
+function lookBack(d){
+ const a=onDay(d),ok=a.filter(h=>isDone(h,d)),no=missed(d),g=$('dlg'),y=g.open?g.scrollTop:0;
+ g.innerHTML=`<h2>Nhìn lại ${d===now()?'hôm nay':dm(d)}</h2>
+ ${ok.length?`<p><b>Đã làm được ${ok.length} việc 🌸</b></p>`:''}
+ ${ok.map(h=>`<div class="rv"><label>${esc(h.e)} <b>${esc(h.n)}</b><input type="text" maxlength="200" placeholder="Cụ thể bạn đã làm gì?" value="${esc(wr(d,h.id).did)}" oninput="ww('${d}','${esc(h.id)}').did=this.value;save()"></label></div>`).join('')}
+ ${no.length?`<p><b>${d===now()?'Chưa làm':'Đã bỏ lỡ'} ${no.length} việc.</b> <span class="mut">Ghi thật lòng thôi, không ai chấm điểm cả.</span></p>`:''}
+ ${no.map(h=>{const w=wr(d,h.id);return `<div class="rv"><div>${esc(h.e)} <b>${esc(h.n)}</b>${val(h,d)?` <span class="mut">(được ${val(h,d)}/${h.goal})</span>`:''}</div>
+  <div class="pick">${Object.keys(WHY).map(k=>`<button class="${w.r===k?'on':''}" aria-pressed="${w.r===k}" onclick="setWhy('${d}','${esc(h.id)}','${k}')">${WHY[k][0]}</button>`).join('')}</div>
+  <input type="text" maxlength="200" aria-label="Lý do cụ thể" placeholder="Cụ thể hơn: chuyện gì đã xảy ra?" value="${esc(w.note)}" oninput="ww('${d}','${esc(h.id)}').note=this.value;save()"></div>`}).join('')}
+ <div class="rv"><label><b>${d===now()?'Ngày mai mình sẽ đổi gì?':'Lần tới mình sẽ đổi gì?'}</b><input type="text" maxlength="200" placeholder="Một thay đổi nhỏ thôi" value="${esc(wr(d,'_day').next)}" oninput="ww('${d}','_day').next=this.value;save()"></label></div>
+ <button class="pri" onclick="doneLook()">Xong</button>`;
+ if(!g.open)g.showModal();
+ g.scrollTop=y;
+}
+function setWhy(d,id,k){const w=ww(d,id);w.r=w.r===k?'':k;save();lookBack(d)}
+function doneLook(){
+ $('dlg').close();
+ if(tab==='day'&&typeof act==='function')setTimeout(()=>act('jump','Cảm ơn cậu đã kể thật với tớ. Mai mình làm tốt hơn một chút nhé!'),50);
+}
+function lookCard(){
+ if(!S.habits.length)return '';
+ const y=add(now(),-1),un=missed(y).filter(h=>!wr(y,h.id).r).length;
+ return `<div class="card"><h2>Nhìn lại một chút</h2><p class="mut">Hôm nay làm được gì, và điều gì đã cản bạn?</p>
+ <button class="pri" onclick="lookBack('${now()}')">Review hôm nay</button>
+ ${un?`<p><button class="sm" onclick="lookBack('${y}')">Hôm qua còn ${un} việc chưa ghi lý do</button></p>`:''}</div>`;
+}
+
+/* Tab Review */
+function stat(from,n){
+ const r={due:0,ok:0,why:{},hab:{},dow:Array(7).fill(0),days:[]};
+ for(let i=0;i<n;i++){
+  const d=add(from,-i);r.days.push(d);
+  onDay(d).forEach(h=>{
+   const k=isDone(h,d),w=wr(d,h.id).r;
+   if(d===now()&&!k&&!w)return; // hôm nay chưa hết, chưa tính là bỏ lỡ
+   r.due++;
+   if(k){r.ok++;return}
+   r.dow[dow(d)]++;
+   const x=r.hab[h.id]=r.hab[h.id]||{n:0,why:{}};x.n++;
+   if(WHY[w]){r.why[w]=(r.why[w]||0)+1;x.why[w]=(x.why[w]||0)+1}
+  });
+ }
+ return r;
+}
+const rank=o=>Object.entries(o).sort((a,b)=>b[1]-a[1]);
+function reviewTab(){
+ const c=stat(now(),rvN),p=stat(add(now(),-rvN),rvN),pc=c.due?Math.round(c.ok/c.due*100):0;
+ const diff=p.due?pc-Math.round(p.ok/p.due*100):null,why=rank(c.why),max=why[0]?.[1]||1;
+ const hab=Object.entries(c.hab).sort((a,b)=>b[1].n-a[1].n).slice(0,3),worst=c.dow.indexOf(Math.max(...c.dow));
+ const logs=c.days.map(d=>{
+  const L=S.habits.map(h=>{const w=wr(d,h.id);
+   if(isDone(h,d))return w.did?`<p>✅ <b>${esc(h.n)}:</b> ${esc(w.did)}</p>`:'';
+   return w.r||w.note?`<p>🍂 <b>${esc(h.n)}:</b> ${WHY[w.r]?WHY[w.r][0]:''}${w.note?` <span class="mut">${esc(w.note)}</span>`:''}</p>`:''}).join('');
+  const nx=wr(d,'_day').next;
+  return L||nx?`<div class="log"><div class="top"><b>${dm(d)}</b><button class="sm" onclick="lookBack('${d}')">Sửa</button></div>${L}${nx?`<p>💡 ${esc(nx)}</p>`:''}</div>`:''}).join('');
+ return `<div class="chips" style="margin-top:12px">${[7,30,90].map(n=>`<button class="${rvN===n?'on':''}" onclick="rvN=${n};render()">${n} ngày</button>`).join('')}</div>
+ <div class="card"><h2>Hoàn thành ${pc}%</h2><p>${c.ok}/${c.due} lượt.${diff===null?'':diff>0?` Tăng ${diff} điểm % so với ${rvN} ngày trước đó 🌱`:diff<0?` Giảm ${-diff} điểm % so với ${rvN} ngày trước đó.`:' Bằng kỳ trước.'}</p></div>
+ <div class="card"><h2>Điều gì hay cản bạn?</h2>
+ ${why.map(([k,n])=>`<div class="row" style="--d:#c8446f"><span style="width:44%">${WHY[k][0]}</span><div class="track"><i style="width:${n/max*100}%"></i></div><b>${n}</b></div>`).join('')||'<p class="mut">Chưa có lý do nào. Bấm "Review hôm nay" ở tab Hôm nay để bắt đầu.</p>'}
+ ${why[0]?`<div class="tip"><b>Thử cách này:</b> ${WHY[why[0][0]][1]}</div>`:''}</div>
+ ${hab.length?`<div class="card"><h2>Hay bị bỏ nhất</h2>${hab.map(([id,x])=>{const h=find(id),w=rank(x.why)[0];return `<div class="log"><b>${esc(h.e)} ${esc(h.n)}</b>: ${x.n} lần${w?`, thường vì ${WHY[w[0]][0]}<p class="mut">${WHY[w[0]][1]}</p>`:''}</div>`}).join('')}
+ ${c.dow[worst]>1?`<p class="mut">Ngày bỏ nhiều nhất: <b>${DN[worst]}</b> (${c.dow[worst]} lượt).</p>`:''}</div>`:''}
+ <div class="card"><h2>Nhật ký</h2>${logs||'<p class="mut">Chưa có ghi chú trong khoảng này.</p>'}
+ <button onclick="copyReview()">Copy để Claude phân tích</button></div>`;
+}
+async function copyReview(){
+ const c=stat(now(),rvN);
+ const t=`Đây là dữ liệu thói quen ${rvN} ngày qua của tớ. Hãy chỉ ra 2-3 điểm lặp lại đáng chú ý, nguyên nhân có thể là gì, và gợi ý đúng 1 thay đổi nhỏ cho tuần tới. Nói thẳng nhưng nhẹ nhàng, đừng suy diễn quá dữ liệu.\n\nHoàn thành: ${c.ok}/${c.due} lượt\n`+
+ c.days.slice().reverse().map(d=>{
+  const a=onDay(d);if(!a.length)return '';
+  const nx=wr(d,'_day').next;
+  return `\n${dm(d)}\n`+a.map(h=>{const w=wr(d,h.id),k=isDone(h,d);
+   return `- ${h.n}: ${k?'đã làm':d===now()&&!w.r?'chưa làm (ngày chưa hết)':'chưa làm'}${k?(w.did?' - '+w.did:''):(WHY[w.r]?' - '+WHY[w.r][0]:'')+(w.note?' - '+w.note:'')}`}).join('\n')+(nx?`\n- Muốn đổi: ${nx}`:'')}).filter(Boolean).join('\n');
+ try{await navigator.clipboard.writeText(t);alert('Đã copy. Dán vào Claude nhé.')}catch(e){prompt('Copy đoạn này:',t)}
+}
+
+/* Gắn vào web */
+const render0=render;
+render=function(){
+ render0();
+ const app=$('app');
+ if(tab==='day')app.insertAdjacentHTML('beforeend',lookCard());
+ if(tab==='review'){while(app.children.length>1)app.lastElementChild.remove();app.insertAdjacentHTML('beforeend',reviewTab())}
+ $('nav').insertAdjacentHTML('beforeend',`<button class="${tab==='review'?'on':''}" onclick="tab='review';render();scrollTo(0,0)">🔍 Review</button>`);
+};
+$('dlg').addEventListener('close',()=>render());
+render();
+</script>
