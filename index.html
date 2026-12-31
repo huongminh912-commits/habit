@@ -207,3 +207,184 @@ render();
 </script>
 </body>
 </html>
+<!-- LINH VẬT -->
+<style>
+.bud{background:#dff3e6;border-radius:28px;padding:16px;margin:14px 0}
+.bud .in{display:flex;align-items:center;gap:14px}
+.bud .pet{width:150px;flex:none;padding:0;background:none}
+.bud .pet svg,.big svg{width:100%;display:block;overflow:visible}
+.say{position:relative;flex:1;background:#fff;border-radius:20px;padding:12px 14px;font-weight:700;overflow-wrap:anywhere}
+.say:before{content:'';position:absolute;left:-9px;top:50%;margin-top:-9px;border:9px solid transparent;border-right-color:#fff;border-left:0}
+.feel{display:flex;gap:6px;margin-top:8px}.feel button{background:#fff3f1;padding:6px 10px;font-size:20px}
+.big{width:210px;margin:0 auto}
+.shop{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-top:2px solid var(--line)}
+.body{transform-origin:100px 195px;animation:breathe 2.8s ease-in-out infinite}
+.jump .body{animation:jump .55s ease-out 2}
+.wiggle .body{animation:wiggle .3s linear 4}
+.eyes{transform-box:fill-box;transform-origin:center;animation:blink 4.5s infinite}
+.armR{transform-origin:140px 152px}
+.jump .armR,.hi .armR{animation:wave .35s ease-in-out infinite alternate}
+.heart{opacity:0}.wiggle .heart{animation:heart 1.2s ease-out}
+@keyframes breathe{50%{transform:scale(1.02,.975)}}
+@keyframes jump{0%{transform:scale(1.08,.88)}45%{transform:translateY(-26px) scale(.96,1.06)}100%{transform:none}}
+@keyframes wiggle{25%{transform:rotate(-5deg)}75%{transform:rotate(5deg)}}
+@keyframes blink{0%,94%,100%{transform:none}97%{transform:scaleY(.1)}}
+@keyframes wave{from{transform:rotate(-20deg)}to{transform:rotate(-75deg)}}
+@keyframes heart{0%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-40px)}}
+@media(max-width:420px){.bud .pet{width:118px}}
+@media(prefers-reduced-motion:reduce){.body,.eyes,.armR,.heart{animation:none!important}}
+</style>
+<script>
+const P=()=>S.pet||(S.pet={name:'Mầm',own:[],wear:[],spent:0,snd:true,feel:{}});
+const R=a=>a[Math.floor(Math.random()*a.length)];
+const SHOP=[['bow','🎀 Nơ xinh',10],['glass','👓 Kính tri thức',20],['scarf','🧣 Khăn ấm',30],['crown','👑 Vương miện',45],['rain','🌈 Cầu vồng',60]];
+const perfectDays=()=>Object.keys(S.log).filter(d=>rate(d)===1).length;
+const seeds=()=>Math.max(0,total()+perfectDays()*5-P().spent);
+function perfectStreak(){
+ const first=S.habits.map(h=>h.from).sort()[0]||now();
+ let n=0,d=rate(now())===1?now():add(now(),-1);
+ for(;d>=first;d=add(d,-1)){const r=rate(d);if(r===null)continue;if(r<1)break;n++}
+ return n;
+}
+const awayDays=()=>{
+ const l=Object.keys(S.log).filter(d=>d<=now()&&Object.values(S.log[d]).some(v=>v>0)).sort().pop();
+ return l?Math.round((D(now())-D(l))/864e5):0;
+};
+
+const BY={
+ '💧':['Ực ực, mát cả rễ!','Cậu uống nước mà tớ thấy tươi theo.'],
+ '🗣️':['Nice one! Your English is growing!','Nói sai cũng được, miễn là cậu đã nói.'],
+ '📖':['Thêm vài trang, thêm một chiếc lá!','Đọc xong kể tớ nghe với nhé.'],
+ '🏃':['Khỏe quá! Tớ có chân mà lười hơn cậu.','Mồ hôi hôm nay xịn lắm đó.'],
+ '🧘':['Hít vào... thở ra... tớ cũng thấy nhẹ người.'],
+ '😴':['Ngủ sớm là siêu năng lực đó. Khò...'],
+ '🧹':['Sạch bong! Chậu của tớ cũng muốn được lau.'],
+ '💰':['Tiết kiệm giỏi ghê! Đừng tiêu hạt giống của tớ nha.'],
+ '📵':['Bỏ điện thoại xuống được là đỉnh lắm.']
+};
+const YAY=['Yeahhh! Làm được rồi!','Giỏi quá đi mất!','Tớ vừa cao thêm một chút đó, thấy không?','Cứ thế này thì tớ nở hoa mất.','Cậu làm thật kìa! Tớ tự hào ghê.'];
+const POKE=['Ơ, nhột!','Chọc tớ thì tớ vui, nhưng tick việc thì tớ vui hơn.','Này, tớ là cây, không phải cái nút!','Hihi, chọc nữa đi.','Cậu rảnh thế thì làm 1 việc nhé?','Tớ đang quang hợp, đừng làm phiền. Đùa đó!','Tớ thích cậu nhất vườn này.'];
+
+function greet(){
+ const a=onDay(now()),left=a.filter(h=>!isDone(h,now())),hr=new Date().getHours(),gap=awayDays();
+ if(gap>=4)return `${gap} ngày rồi mới gặp! Tớ nhớ cậu lắm. Mình bắt đầu lại bằng 1 việc nhỏ nhé?`;
+ if(gap>=2)return 'Cậu đi đâu mấy hôm nay thế? Tớ vẫn giữ chỗ cho cậu nè.';
+ if(!a.length)return 'Hôm nay không có lịch. Nghỉ ngơi cũng là một thói quen tốt!';
+ if(!left.length)return 'Xong hết rồi! Giờ mình nằm phơi nắng thôi.';
+ if(hr>=23||hr<4)return 'Khuya rồi đó. Làm nốt việc nhẹ nhất rồi đi ngủ nha.';
+ if(hr>=20)return `Còn ${left.length} việc trước khi hết ngày. "${left[0].n}" trước nhé?`;
+ if(hr<11)return R(['Chào buổi sáng! Hôm nay mình bắt đầu từ việc nào?','Tớ dậy rồi! À chưa, tick 1 việc tớ mới tỉnh hẳn.']);
+ return R([`Còn ${left.length} việc thôi. Tớ ngồi đây cổ vũ!`,`Tớ thấy "${left[0].n}" đang nhìn cậu kìa.`]);
+}
+let line=greet(),react='hi',reactT=0;
+function act(kind,text){
+ react=kind;line=text;render();clearTimeout(reactT);
+ reactT=setTimeout(()=>{react='';if(tab==='day'&&!$('dlg').open)render()},1700);
+}
+function mood(){
+ const a=onDay(now()),r=rate(now()),hr=new Date().getHours();
+ if(react==='wiggle')return 'love';
+ if(react==='jump'||r===1)return 'happy';
+ if(awayDays()>=2)return 'sad';
+ if(a.length&&hr>=20)return 'worry';
+ if(r===0&&react!=='hi')return 'sleep';
+ return 'ok';
+}
+function buddySvg(m){
+ const t=total(),big=t>=15,bloom=t>=50,w=x=>P().wear.includes(x),top=big?48:78;
+ const dots='<g fill="#4a3550" stroke="none"><circle cx="80" cy="145" r="6"/><circle cx="120" cy="145" r="6"/></g><g fill="#fff" stroke="none"><circle cx="82" cy="143" r="2"/><circle cx="122" cy="143" r="2"/></g>';
+ const eyes={sleep:'<path d="M73 145q7 6 14 0M113 145q7 6 14 0"/>',happy:'<path d="M73 148q7-11 14 0M113 148q7-11 14 0"/>',
+  love:'<g fill="#e0436d" stroke="none"><path d="M80 153l-8-8a4.6 4.6 0 0 1 8-5a4.6 4.6 0 0 1 8 5z"/><path d="M120 153l-8-8a4.6 4.6 0 0 1 8-5a4.6 4.6 0 0 1 8 5z"/></g>',
+  sad:dots+'<path d="M72 134l12-4M128 134l-12-4"/>',worry:dots+'<path d="M73 133l11-3M127 133l-11-3"/>'}[m]||dots;
+ const mouth={sleep:'<path d="M96 158h8"/>',happy:'<path d="M89 154q11 16 22 0z" fill="#d9587f"/>',love:'<path d="M91 155q9 10 18 0"/>',
+  sad:'<path d="M92 161q8-8 16 0"/>',worry:'<path d="M91 159q4-5 9 0t9 0"/>'}[m]||'<path d="M91 155q9 9 18 0"/>';
+ const flower=(x,y,s)=>`<g transform="translate(${x} ${y}) scale(${s})">${[0,72,144,216,288].map(a=>`<circle cy="-12" r="10" fill="#ff9dba" transform="rotate(${a})"/>`).join('')}<circle r="9" fill="#ffd25e"/></g>`;
+ return `<svg viewBox="0 0 200 210" role="img" aria-label="${esc(P().name)}">
+ ${w('rain')?'<g fill="none" stroke-width="9"><path d="M12 120a88 88 0 0 1 176 0" stroke="#ff9dba"/><path d="M21 120a79 79 0 0 1 158 0" stroke="#ffd98a"/><path d="M30 120a70 70 0 0 1 140 0" stroke="#a9d8f5"/></g>':''}
+ <ellipse cx="100" cy="201" rx="48" ry="6" fill="#bfe0cb"/>
+ <g class="body"><g class="sway" style="transform-origin:100px 115px"><path d="M100 118V${top}" stroke="#4fa574" stroke-width="7" stroke-linecap="round"/>
+ <path d="M100 98q-34 2-39-27q34-2 39 27z" fill="#7ccb98"/><path d="M100 90q32 0 37-28q-32 0-37 28z" fill="#5dbb84"/>
+ ${big&&!bloom?`<circle cx="100" cy="${top-4}" r="12" fill="#ff9dba"/>`:''}${bloom?flower(100,42,1.15):''}${t>=120?flower(64,72,.6)+flower(138,62,.6):''}</g>
+ <g fill="#e98a5c"><ellipse cx="82" cy="194" rx="13" ry="7"/><ellipse cx="118" cy="194" rx="13" ry="7"/></g>
+ <path d="M61 152q-18 4-21 18" fill="none" stroke="#f79a6c" stroke-width="10" stroke-linecap="round"/>
+ <path class="armR" d="M139 152q18 4 21 18" fill="none" stroke="#f79a6c" stroke-width="10" stroke-linecap="round"/>
+ <path d="M56 122h88l-9 56q-2 12-14 12H79q-12 0-14-12z" fill="#ffb58f"/><rect x="49" y="112" width="102" height="19" rx="9.5" fill="#f79a6c"/>
+ <g fill="#ff8f8f" opacity=".7"><circle cx="69" cy="158" r="6"/><circle cx="131" cy="158" r="6"/></g>
+ <g fill="none" stroke="#4a3550" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><g class="eyes">${eyes}</g>${mouth}</g>
+ ${w('glass')?'<g fill="none" stroke="#5a4bb0" stroke-width="3.5"><circle cx="80" cy="145" r="14"/><circle cx="120" cy="145" r="14"/><path d="M94 145h12"/></g>':''}
+ ${w('scarf')?'<path d="M63 169h74l-2 12H65z" fill="#8064c9"/><path d="M118 176h14l3 22h-14z" fill="#6d52b5"/>':''}
+ ${w('bow')?'<g fill="#e0436d"><path d="M138 120l-17-10v20zM138 120l17-10v20z"/><circle cx="138" cy="120" r="5" fill="#b52d54"/></g>':''}
+ ${w('crown')?'<path d="M56 113l-4-24 12 10 8-14 8 14 12-10-4 24z" fill="#ffd25e" stroke="#d9a01f" stroke-width="2" stroke-linejoin="round"/>':''}
+ </g>
+ ${m==='sleep'?'<g fill="#806b85" font-family="Nunito,sans-serif" font-weight="800"><text x="148" y="112" font-size="20">z</text><text x="162" y="94" font-size="27">z</text></g>':''}
+ ${m==='sad'?'<path d="M127 153q-6 9 0 12q6-3 0-12z" fill="#7cc0ee"/>':''}
+ <g class="heart" fill="#e0436d" font-size="28"><text x="28" y="100">♥</text><text x="154" y="88">♥</text></g></svg>`;
+}
+function buddy(){
+ const a=onDay(now()),ok=a.filter(h=>isDone(h,now())).length,t=total(),ask=!P().feel?.[now()]&&ok<a.length;
+ const grow=t<15?`Còn ${15-t} lần tick nữa là có nụ`:t<50?`Còn ${50-t} lần tick nữa là nở hoa`:t<120?`Còn ${120-t} lần tick nữa là nở thêm hoa`:'Đã nở rực rỡ!';
+ return `<div class="bud"><div class="in"><button class="pet ${react}" onclick="petTap()" aria-label="Chọc ${esc(P().name)}">${buddySvg(mood())}</button>
+ <div class="say" aria-live="polite">${esc(line)}${ask?`<div class="feel"><button aria-label="Đang khỏe" onclick="feel('good')">😄</button><button aria-label="Bình thường" onclick="feel('ok')">🙂</button><button aria-label="Hơi mệt" onclick="feel('tired')">😮‍💨</button></div><small class="mut">Hôm nay cậu thế nào?</small>`:''}</div></div>
+ <div class="track"><i style="width:${a.length?ok/a.length*100:0}%"></i></div>
+ <div class="top"><div><b>${ok}/${a.length} việc</b><div class="mut">${grow}</div></div><button onclick="shop()">🌰 ${seeds()} hạt</button></div></div>`;
+}
+
+let ac;
+function chirp(notes){
+ if(!P().snd)return;
+ try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume();
+  notes.forEach((f,i)=>{const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+i*.11;o.type='triangle';o.frequency.value=f;
+   g.gain.setValueAtTime(.12,t);g.gain.exponentialRampToValueAtTime(.001,t+.2);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.21)})}catch(e){}
+}
+function petTap(){chirp([880,1175]);act('wiggle',R(POKE.filter(x=>x!==line)))}
+function feel(f){
+ const p=P();p.feel=p.feel||{};p.feel[now()]=f;save();
+ const l=onDay(now()).filter(h=>!isDone(h,now())),x=l.slice().sort((a,b)=>a.goal-b.goal)[0];
+ act('jump',f==='good'?'Tuyệt! Tranh thủ đang khỏe, làm việc khó nhất trước nhé.':f==='ok'?'Ổn là đủ rồi. Mình làm từng việc một thôi.':
+  `Mệt thì làm ít thôi, tớ không giận đâu. Chỉ cần "${x?x.n:'nghỉ ngơi'}" là được.`);
+}
+function shop(){
+ const p=P();
+ $('dlg').innerHTML=`<div class="big">${buddySvg('happy')}</div><h2>Tủ đồ, còn ${seeds()} hạt 🌰</h2>
+ <p class="mut">Mỗi việc xong được 1 hạt. Xong cả ngày thưởng thêm 5 hạt.</p>
+ ${SHOP.map(([k,n,c])=>{const own=p.own.includes(k),on=p.wear.includes(k);return `<div class="shop"><b>${n}</b><button class="${own?'':'pri'}" style="${own?'background:#f8eeee':seeds()<c?'opacity:.45':''}" ${!own&&seeds()<c?'disabled':''} onclick="buy('${k}',${c})">${own?(on?'Cởi ra':'Mặc vào'):c+' hạt'}</button></div>`}).join('')}
+ <p><label>Tên linh vật<input type="text" maxlength="14" value="${esc(p.name)}" oninput="P().name=this.value.trim()||'Mầm';save()"></label>
+ <label><input type="checkbox" ${p.snd?'checked':''} onchange="P().snd=this.checked;save()"> Bật âm thanh</label></p>
+ <button class="pri" onclick="$('dlg').close()">Xong</button>`;
+ if(!$('dlg').open)$('dlg').showModal();
+}
+function buy(k,c){
+ const p=P();
+ if(p.own.includes(k))p.wear=p.wear.includes(k)?p.wear.filter(x=>x!==k):[...p.wear,k];
+ else{if(seeds()<c)return;p.own.push(k);p.wear.push(k);p.spent+=c;chirp([660,880,1320]);line='Đẹp chưa? Tớ mặc cái này đi ngủ luôn!'}
+ save();shop();
+}
+
+/* Gắn vào web */
+const dayView0=dayView,set0=set,party0=party;
+dayView=function(){return dayView0().replace(/<div class="hero">[\s\S]*?<\/div><\/div><\/div>/,()=>buddy())};
+set=function(id,d,v){
+ const h=find(id),was=isDone(h,d),old=val(h,d);
+ set0(id,d,v);
+ const ok=isDone(h,d),n=streak(h);
+ if(ok&&!was){
+  chirp([660,880]);
+  act('jump',d!==now()?'Tick bù rồi nha. Tớ tin cậu đó!':[3,7,14,30,50,100].includes(n)?`${n} ngày liền "${h.n}"! Cậu là huyền thoại của vườn này.`:R(BY[h.e]&&Math.random()<.7?BY[h.e]:YAY));
+ }else if(!ok&&was)act('','Ơ, bỏ tick à? Không sao, lát làm lại nhé.');
+ else if(val(h,d)>old){chirp([740]);act('jump',`Còn ${h.goal-val(h,d)} lần nữa là xong "${h.n}"!`)}
+};
+party=function(){
+ party0();
+ setTimeout(()=>{
+  if($('dlg').open||rate(now())!==1)return;
+  const n=perfectStreak();chirp([523,659,784,1047]);
+  $('dlg').innerHTML=`<div style="text-align:center"><div class="big jump">${buddySvg('happy')}</div><h1>Trọn vẹn cả ngày!</h1>
+  <p>${n>1?`🔥 ${n} ngày trọn vẹn liên tiếp`:'Ngày trọn vẹn đầu tiên của chuỗi mới'}</p><p><b>+5 hạt thưởng 🌰</b></p>
+  <button class="pri" onclick="$('dlg').close()">Hẹn ${esc(P().name)} ngày mai</button></div>`;
+  $('dlg').showModal();
+ },900);
+};
+let seenDay=now();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('dlg').open){if(seenDay!==now()){seenDay=now();react='hi'}line=greet();render()}});
+render();
+</script>
