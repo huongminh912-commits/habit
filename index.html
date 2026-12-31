@@ -388,3 +388,28 @@ let seenDay=now();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('dlg').open){if(seenDay!==now()){seenDay=now();react='hi'}line=greet();render()}});
 render();
 </script>
+<!-- NHẮC QUA EMAIL -->
+<script>
+let mailT=0;
+function report(test){
+ if(!S.mail)return;
+ const d=now(),a=onDay(d);
+ fetch(S.mail,{method:'POST',mode:'no-cors',keepalive:true,body:JSON.stringify({
+  date:d,total:a.length,left:a.filter(h=>!isDone(h,d)).map(h=>h.e+' '+h.n),
+  streak:typeof perfectStreak==='function'?perfectStreak():0,pet:S.pet?.name,name:S.name,test:!!test})}).catch(()=>{});
+}
+const save0=save,settings0=settings;
+save=function(){save0();clearTimeout(mailT);mailT=setTimeout(report,1500)};
+function linkMail(){
+ const u=$('mailurl').value.trim();
+ if(u&&!/^https:\/\/script\.google\.com\/.+\/exec$/.test(u))return alert('Link phải bắt đầu bằng https://script.google.com và kết thúc bằng /exec');
+ S.mail=u;save0();
+ if(u){report(true);alert('Đã gửi thử. Kiểm tra Gmail sau khoảng 1 phút, cả mục Spam nhé.')}else alert('Đã ngắt kết nối email.');
+}
+settings=function(){
+ settings0();
+ $('dlg').lastElementChild.insertAdjacentHTML('beforebegin',`<h2>Nhắc qua email</h2><input type="text" id="mailurl" aria-label="Web app URL" placeholder="Dán Web app URL vào đây" value="${esc(S.mail)}"><button onclick="linkMail()">Lưu và gửi thử</button>`);
+};
+report();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)report()});
+</script>
